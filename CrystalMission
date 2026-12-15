@@ -1,0 +1,402 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using System.Collections.Generic;
+
+public class CrystalMission : MissionBase
+{
+    public string nextScene;          // اسم ليفل 2
+    public float panelDelay = 10f;    // بعد كام ثانية من الفوز تظهر البانل
+    public int unlockLevel = 2;       // الليفل اللي بيتفتح بعد الفوز
+    public Text missionText;
+    public Text infoText;
+    public Text timerText;
+    public Text endText;
+    public int needed = 3;
+    public float timeLimit = 180f;
+    public float winDelay = 12f;
+    [TextArea(4, 10)] public string reward;
+
+    int found = 0;
+    bool finished = false;
+    bool lost = false;
+    float timeLeft;
+
+    // ---------- الأسئلة ----------
+    class Q { public string q; public string[] a; public int correct; }
+
+    Q[] questions = new Q[]
+    {
+        new Q {
+            q = "How did the ancient Egyptians move the huge temple blocks?",
+            a = new string[] {
+                "On wooden sledges over wet sand",
+                "On stone wheels pulled by horses",
+                "On iron carts along rails" },
+            correct = 0 },
+        new Q {
+            q = "Which discovery allowed us to understand hieroglyphs again?",
+            a = new string[] {
+                "The Great Sphinx",
+                "The Rosetta Stone",
+                "The Valley of the Kings" },
+            correct = 1 },
+        new Q {
+            q = "What did the Egyptians call the rich black soil left by the Nile flood?",
+            a = new string[] {
+                "Shaduf",
+                "Papyrus",
+                "Kemet" },
+            correct = 2 }
+    };
+
+    // ---------- حالة الامتحان ----------
+    bool quizActive = false;
+    int qIndex = 0;
+    int score = 0;
+    bool failed = false;
+    int[] order;
+    int correctButton;
+    GameObject quizRoot;
+    Text quizTitle, quizQuestion;
+    Text[] optionTexts = new Text[3];
+
+    Color gold = new Color(0.98f, 0.82f, 0.4f);
+    Color darkBrown = new Color(0.14f, 0.09f, 0.05f, 0.97f);
+    Color winGreen = new Color(0.3f, 1f, 0.4f, 1f);
+    Color loseRed = new Color(1f, 0.25f, 0.2f, 1f);
+
+    void Start()
+    {
+        timeLeft = timeLimit;
+        missionText.text = "Touch the crystal to begin";
+        timerText.text = "";
+        endText.text = "";
+    }
+
+    void Update()
+    {
+        if (finished)
+        {
+            // R بيشتغل بس لو خسرتي
+            if (lost && Input.GetKeyDown(KeyCode.R))
+                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            return;
+        }
+
+        if (!started) return;
+
+        timeLeft -= Time.deltaTime;
+        if (timeLeft < 0f) timeLeft = 0f;
+
+        int m = (int)(timeLeft / 60f);
+        int s = (int)(timeLeft % 60f);
+        timerText.text = m.ToString("00") + ":" + s.ToString("00");
+
+        if (timeLeft <= 30f) timerText.color = Color.red;
+
+        if (timeLeft <= 0f)
+        {
+            GameOver();
+            return;
+        }
+
+        if (quizActive)
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) Answer(0);
+            else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) Answer(1);
+            else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) Answer(2);
+        }
+    }
+
+    public override void StartMission()
+    {
+        if (started) return;
+        started = true;
+        missionText.text = "Mission 1: find the glowing inscription on the second obelisk (0/" + needed + ")";
+        infoText.text = "Welcome, explorer! Find the golden inscriptions hidden in the temple and press E to read them. Complete all 3 missions before the time runs out.";
+    }
+
+    public override void Collected()
+    {
+        if (!started || finished || quizActive) return;
+        found++;
+
+        if (GameSFX.Instance) GameSFX.Instance.PlayClue();   // صوت الكلو
+
+        if (found == 1)
+        {
+            missionText.text = "Mission 2: find the inscription inside the room (1/" + needed + ")";
+            infoText.text += "\n\nNext: go to the room.";
+        }
+        else if (found == 2)
+        {
+            missionText.text = "Mission 3: find the golden flower behind the temple (2/" + needed + ")";
+            infoText.text += "\n\nNext: go behind the temple.";
+        }
+        else
+        {
+            missionText.text = "All inscriptions read (" + found + "/" + needed + ")";
+        }
+
+        if (found >= needed) Invoke("StartQuiz", winDelay);
+    }
+
+    // ---------- الامتحان ----------
+    void StartQuiz()
+    {
+        if (finished || quizActive) return;
+        quizActive = true;
+        qIndex = 0;
+        score = 0;
+        failed = false;
+
+        missionText.text = "Final trial: answer the 3 questions";
+        infoText.text = "";
+        FreezePlayer();
+        Cursor.visible = true;
+
+        if (FindObjectOfType<EventSystem>() == null)
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+
+        BuildQuizUI();
+        ShowQuestion();
+    }
+
+    void BuildQuizUI()
+    {
+        Transform canvas = infoText.canvas.rootCanvas.transform;
+
+        quizRoot = new GameObject("QuizRoot", typeof(RectTransform), typeof(Image));
+        quizRoot.transform.SetParent(canvas, false);
+        RectTransform rr = quizRoot.GetComponent<RectTransform>();
+        rr.anchorMin = Vector2.zero; rr.anchorMax = Vector2.one;
+        rr.offsetMin = rr.offsetMax = Vector2.zero;
+        quizRoot.GetComponent<Image>().color = new Color(0, 0, 0, 0.78f);
+
+        Image outer = MakeImage(quizRoot.transform, "Panel", gold, new Vector2(0.5f, 0.5f), new Vector2(1400, 820));
+        Image dark = MakeImage(outer.transform, "Dark", darkBrown, Vector2.zero, Vector2.zero, 8);
+        Image ring = MakeImage(dark.transform, "Ring", new Color(0.6f, 0.45f, 0.2f, 1f), Vector2.zero, Vector2.zero, 14);
+        Image inner = MakeImage(ring.transform, "Inner", darkBrown, Vector2.zero, Vector2.zero, 3);
+
+        Transform p = inner.transform;
+
+        quizTitle = MakeText(p, "Title", "", 46, TextAnchor.MiddleCenter, new Vector2(0, 300), new Vector2(1200, 80), false);
+        MakeText(p, "Line", "~ ~ ~", 34, TextAnchor.MiddleCenter, new Vector2(0, 235), new Vector2(600, 50), false);
+        quizQuestion = MakeText(p, "Question", "", 42, TextAnchor.MiddleCenter, new Vector2(0, 130), new Vector2(1150, 170), true);
+
+        for (int i = 0; i < 3; i++)
+        {
+            int idx = i;
+            GameObject b = new GameObject("Option" + i, typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
+            b.transform.SetParent(p, false);
+            RectTransform br = b.GetComponent<RectTransform>();
+            br.anchorMin = br.anchorMax = new Vector2(0.5f, 0.5f);
+            br.pivot = new Vector2(0.5f, 0.5f);
+            br.anchoredPosition = new Vector2(0, -20 - i * 125);
+            br.sizeDelta = new Vector2(1050, 105);
+
+            b.GetComponent<Image>().color = Color.white;
+            Outline ol = b.GetComponent<Outline>();
+            ol.effectColor = gold;
+            ol.effectDistance = new Vector2(3, -3);
+
+            Button btn = b.GetComponent<Button>();
+            ColorBlock cb = btn.colors;
+            cb.normalColor = new Color(0.25f, 0.16f, 0.09f, 1f);
+            cb.highlightedColor = new Color(0.5f, 0.33f, 0.12f, 1f);
+            cb.pressedColor = new Color(0.75f, 0.55f, 0.2f, 1f);
+            cb.selectedColor = cb.normalColor;
+            btn.colors = cb;
+            btn.onClick.AddListener(() => Answer(idx));
+
+            optionTexts[i] = MakeText(b.transform, "Label", "", 34, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(960, 95), true);
+        }
+
+        MakeText(p, "Hint", "Click an answer or press 1 / 2 / 3", 26, TextAnchor.MiddleCenter, new Vector2(0, -355), new Vector2(1000, 45), false)
+            .color = new Color(0.75f, 0.6f, 0.3f, 1f);
+    }
+
+    void ShowQuestion()
+    {
+        Q q = questions[qIndex];
+        quizTitle.text = "TRIAL OF THE SCRIBE  -  " + (qIndex + 1) + " / " + questions.Length;
+        quizQuestion.text = q.q;
+
+        order = new int[] { 0, 1, 2 };
+        for (int i = 2; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            int tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            optionTexts[i].text = (i + 1) + ".   " + q.a[order[i]];
+            if (order[i] == q.correct) correctButton = i;
+        }
+    }
+
+    void Answer(int chosen)
+    {
+        if (!quizActive || finished) return;
+        if (chosen == correctButton) score++;
+        else failed = true;
+
+        qIndex++;
+        if (qIndex >= questions.Length) EndQuiz();
+        else ShowQuestion();
+    }
+
+    void EndQuiz()
+    {
+        quizActive = false;
+        finished = true;
+        if (quizRoot != null) Destroy(quizRoot);
+        missionText.text = "";
+        infoText.text = "";
+
+        if (!failed) Win();
+        else Lose();
+    }
+
+    // ---------- شاشات النهاية ----------
+    void ShowEnd(string content, Color c)
+    {
+        endText.resizeTextForBestFit = false;
+        endText.supportRichText = true;
+        endText.fontStyle = FontStyle.Bold;
+        endText.fontSize = 44;
+        endText.verticalOverflow = VerticalWrapMode.Overflow;
+        endText.alignment = TextAnchor.MiddleCenter;
+        endText.color = c;
+        endText.text = content;
+    }
+
+    void Win()
+    {
+        lost = false;
+        timerText.color = winGreen;
+        ShowEnd(
+            "<size=120>YOU WIN!</size>\n" +
+            "<size=56>ALL 3 ANSWERS WERE CORRECT  (" + score + "/" + questions.Length + ")</size>\n\n" +
+            "<size=44>Well done, explorer!\nThe secrets of the temple are yours.</size>\n\n" +
+            "<size=40>" + reward + "</size>",
+            winGreen);
+
+        SaveSystem.UnlockLevel(unlockLevel);
+        if (GameSFX.Instance) GameSFX.Instance.PlayWin();
+        Invoke("ShowPanel", panelDelay);      // البانل بعد 10 ثواني
+        FreezePlayer();
+    }
+
+  void ShowPanel()
+{
+    Debug.Log("CrystalMission: Showing End Panel");
+
+    EndPanel.Show();
+}
+
+    void Lose()
+    {
+        lost = true;
+        timerText.color = loseRed;
+        ShowEnd(
+            "<size=120>GAME OVER</size>\n" +
+            "<size=56>WRONG ANSWER  (" + score + "/" + questions.Length + ")</size>\n\n" +
+            "<size=44>The temple keeps its secrets.\nTry again, explorer!</size>\n\n" +
+            "<size=38>Press R to try again</size>",
+            loseRed);
+        FreezePlayer();
+    }
+
+    void GameOver()
+    {
+        lost = true;
+        CancelInvoke("StartQuiz");
+        quizActive = false;
+        finished = true;
+        if (quizRoot != null) Destroy(quizRoot);
+        missionText.text = "";
+        infoText.text = "";
+        timerText.color = loseRed;
+        ShowEnd(
+            "<size=120>TIME IS UP</size>\n" +
+            "<size=56>THE SUN HAS SET</size>\n\n" +
+            "<size=44>The darkness swallows the temple,\nand its secrets are lost to the sands...</size>\n\n" +
+            "<size=38>Press R to try again</size>",
+            loseRed);
+        FreezePlayer();
+    }
+
+    void FreezePlayer()
+    {
+        GameObject p = GameObject.FindWithTag("Player");
+        if (p != null)
+        {
+            PlayerMove mv = p.GetComponent<PlayerMove>();
+            PlayerLook lk = p.GetComponent<PlayerLook>();
+            if (mv != null) mv.enabled = false;
+            if (lk != null) lk.enabled = false;
+        }
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    // ---------- أدوات بناء الواجهة ----------
+    Image MakeImage(Transform parent, string name, Color c, Vector2 pos, Vector2 size, float inset = -1)
+    {
+        GameObject g = new GameObject(name, typeof(RectTransform), typeof(Image));
+        g.transform.SetParent(parent, false);
+        RectTransform r = g.GetComponent<RectTransform>();
+        if (inset >= 0)
+        {
+            r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one;
+            r.offsetMin = new Vector2(inset, inset);
+            r.offsetMax = new Vector2(-inset, -inset);
+        }
+        else
+        {
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
+            r.pivot = new Vector2(0.5f, 0.5f);
+            r.anchoredPosition = pos == new Vector2(0.5f, 0.5f) ? Vector2.zero : pos;
+            r.sizeDelta = size;
+        }
+        Image img = g.GetComponent<Image>();
+        img.color = c;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    Text MakeText(Transform parent, string name, string s, int size, TextAnchor align, Vector2 pos, Vector2 sz, bool bestFit)
+    {
+        GameObject g = new GameObject(name, typeof(RectTransform), typeof(Text));
+        g.transform.SetParent(parent, false);
+        RectTransform r = g.GetComponent<RectTransform>();
+        r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
+        r.pivot = new Vector2(0.5f, 0.5f);
+        r.anchoredPosition = pos;
+        r.sizeDelta = sz;
+
+        Text t = g.GetComponent<Text>();
+        t.font = infoText.font;
+        t.fontStyle = FontStyle.Bold;
+        t.fontSize = size;
+        t.text = s;
+        t.alignment = align;
+        t.color = gold;
+        t.raycastTarget = false;
+        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        t.verticalOverflow = VerticalWrapMode.Truncate;
+        if (bestFit)
+        {
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = 22;
+            t.resizeTextMaxSize = size;
+        }
+        Shadow sh = g.AddComponent<Shadow>();
+        sh.effectColor = new Color(0, 0, 0, 0.9f);
+        sh.effectDistance = new Vector2(3, -3);
+        return t;
+    }
+}
