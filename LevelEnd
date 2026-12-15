@@ -1,0 +1,41 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public class LevelEnd : MonoBehaviour
+{
+    public GameObject panel;
+    public GameObject nextButton;
+    public string nextScene;              // مثلًا Level2، وسيبيها فاضية في آخر ليفل
+    public string menuScene = "MainMenu";
+
+    void Start()
+    {
+        if (panel) panel.SetActive(false);
+        if (nextButton) nextButton.SetActive(!string.IsNullOrEmpty(nextScene));
+    }
+
+    public void Show()
+    {
+        if (panel) panel.SetActive(true);
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    public void NextLevel()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(nextScene);
+    }
+
+    public void Menu()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(menuScene);
+    }
+
+    public void Restart()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+}
