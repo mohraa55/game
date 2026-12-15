@@ -1,0 +1,28 @@
+//بيخلي النقش يلمع بلون ذهبي كل ما اللاعب يقرّب منه
+using UnityEngine;
+
+public class GlowInscription : MonoBehaviour
+{
+    public float glowDistance = 8f;
+    public Color glowColor = new Color(1f, 0.78f, 0.29f);
+    public float intensity = 2.5f;
+
+    Material mat;
+    Transform player;
+
+    void Start()
+    {
+        mat = GetComponent<Renderer>().material;
+        mat.EnableKeyword("_EMISSION");
+        GameObject p = GameObject.FindWithTag("Player");
+        if (p != null) player = p.transform;
+    }
+
+    void Update()//نخلي النقش يلمع كل ما اللاعب يقرّب منه، وكل ما يبعد عنه يقل لمعانه لحد ما يختفي
+    {
+        if (player == null) return;
+        float d = Vector3.Distance(player.position, transform.position);
+        float t = Mathf.Clamp01(1f - d / glowDistance);
+        mat.SetColor("_EmissionColor", glowColor * intensity * t);
+    }
+}
