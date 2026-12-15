@@ -1,0 +1,191 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+
+public static class EndPanel
+{
+    public static string menuScene = "Menu";
+
+    // نحتفظ بالـ parameter القديم حتى لا تتعطل أي سكريبتات أخرى تستدعي الدالة.
+    // لكننا لن نعتمد عليه في تحديد المستوى التالي.
+    public static void Show(string nextScene = null)
+    {
+        string currentScene = SceneManager.GetActiveScene().name;
+        string targetScene = GetNextScene(currentScene);
+
+        Debug.Log("========== END PANEL ==========");
+        Debug.Log("Current Scene: " + currentScene);
+        Debug.Log("Next Scene: " + (targetScene ?? "NO NEXT LEVEL"));
+        Debug.Log("===============================");
+
+        if (GameObject.Find("EndPanelCanvas") != null)
+            return;
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
+        if (Object.FindObjectOfType<EventSystem>() == null)
+        {
+            GameObject es = new GameObject("EventSystem");
+            es.AddComponent<EventSystem>();
+            es.AddComponent<StandaloneInputModule>();
+        }
+
+        GameObject cv = new GameObject("EndPanelCanvas");
+
+        Canvas canvas = cv.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 1000;
+
+        CanvasScaler sc = cv.AddComponent<CanvasScaler>();
+        sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        sc.referenceResolution = new Vector2(1920, 1080);
+
+        cv.AddComponent<GraphicRaycaster>();
+
+        GameObject panel = new GameObject(
+            "Panel",
+            typeof(RectTransform),
+            typeof(Image)
+        );
+
+        panel.transform.SetParent(cv.transform, false);
+
+        panel.GetComponent<Image>().color =
+            new Color(0, 0, 0, 0.8f);
+
+        RectTransform pr = panel.GetComponent<RectTransform>();
+
+        pr.anchorMin = pr.anchorMax = new Vector2(0.5f, 0.15f);
+        pr.sizeDelta = new Vector2(1000, 220);
+
+        // تحديد ظهور Next Level من اسم المشهد الحالي
+        bool hasNext = !string.IsNullOrEmpty(targetScene);
+
+        float[] xs = hasNext
+            ? new float[] { -320, 0, 320 }
+            : new float[] { -170, 170 };
+
+        int i = 0;
+
+        if (hasNext)
+        {
+            MakeButton(
+                panel.transform,
+                "Next Level",
+                xs[i++],
+                () => Load(targetScene)
+            );
+        }
+
+        MakeButton(
+            panel.transform,
+            "Restart",
+            xs[i++],
+            () => Load(SceneManager.GetActiveScene().name)
+        );
+
+        MakeButton(
+            panel.transform,
+            "Menu",
+            xs[i++],
+            () => Load(menuScene)
+        );
+    }
+
+    static string GetNextScene(string currentScene)
+    {
+        switch (currentScene)
+        {
+            case "MyTemple":
+                return "level 2";
+
+            case "level 2":
+                return "level 3";
+
+            case "level 3":
+                return null;
+
+            default:
+                Debug.LogWarning(
+                    "No next level mapping found for scene: " + currentScene
+                );
+                return null;
+        }
+    }
+
+    static void Load(string scene)
+    {
+        if (string.IsNullOrEmpty(scene))
+        {
+            Debug.LogError("Cannot load scene: scene name is empty!");
+            return;
+        }
+
+        if (!Application.CanStreamedLevelBeLoaded(scene))
+        {
+            Debug.LogError(
+                "Scene cannot be loaded: " + scene +
+                ". Check that it is included in Build Settings."
+            );
+            return;
+        }
+
+        Time.timeScale = 1f;
+
+        Debug.Log("Loading Scene: " + scene);
+
+        SceneManager.LoadScene(scene);
+    }
+
+    static void MakeButton(
+        Transform parent,
+        string label,
+        float x,
+        UnityEngine.Events.UnityAction act
+    )
+    {
+        GameObject b = new GameObject(
+            label,
+            typeof(RectTransform),
+            typeof(Image),
+            typeof(Button)
+        );
+
+        b.transform.SetParent(parent, false);
+
+        b.GetComponent<Image>().color =
+            new Color(0.85f, 0.65f, 0.2f, 1f);
+
+        RectTransform r = b.GetComponent<RectTransform>();
+
+        r.anchoredPosition = new Vector2(x, 0);
+        r.sizeDelta = new Vector2(280, 100);
+
+        b.GetComponent<Button>().onClick.AddListener(act);
+
+        GameObject t = new GameObject(
+            "Text",
+            typeof(RectTransform),
+            typeof(Text)
+        );
+
+        t.transform.SetParent(b.transform, false);
+
+        Text tx = t.GetComponent<Text>();
+
+        tx.text = label;
+        tx.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        tx.fontSize = 40;
+        tx.fontStyle = FontStyle.Bold;
+        tx.alignment = TextAnchor.MiddleCenter;
+        tx.color = Color.black;
+
+        RectTransform tr = t.GetComponent<RectTransform>();
+
+        tr.anchorMin = Vector2.zero;
+        tr.anchorMax = Vector2.one;
+        tr.offsetMin = tr.offsetMax = Vector2.zero;
+    }
+}
