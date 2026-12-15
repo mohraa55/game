@@ -1,0 +1,25 @@
+//الكلاس الي بيحرك اللاعب
+using UnityEngine;
+
+public class PlayerMove : MonoBehaviour
+{
+    public float speed = 4f;
+    public float gravity = -20f;
+    CharacterController controller;//موجود علي اللاعب، وبيتحكم في حركته
+    float yVelocity;//سرعة السقوط
+
+    void Start() { controller = GetComponent<CharacterController>(); }
+
+    void Update()
+    {
+        float x = Input.GetAxis("Horizontal");
+        float z = Input.GetAxis("Vertical");
+        Vector3 move = transform.right * x + transform.forward * z;//بنحسب الاتجاه بالنسبة لاتجاه اللاعب نفسه
+
+        if (controller.isGrounded && yVelocity < 0) yVelocity = -2f;//عشان اللاعب يفضل لازق علي الارض
+        yVelocity += gravity * Time.deltaTime;
+
+        Vector3 total = move * speed + Vector3.up * yVelocity;
+        controller.Move(total * Time.deltaTime);
+    }
+}
