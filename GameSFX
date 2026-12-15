@@ -1,0 +1,20 @@
+using UnityEngine;
+
+public class GameSFX : MonoBehaviour
+{
+    public static GameSFX Instance;
+    public AudioClip clueSound;
+    public AudioClip winSound;
+    AudioSource src;
+
+    void Awake()
+    {
+        Instance = this;
+        src = GetComponent<AudioSource>();
+        if (src == null) src = gameObject.AddComponent<AudioSource>();
+        src.playOnAwake = false;
+    }
+
+    public void PlayClue() { if (clueSound) src.PlayOneShot(clueSound); }
+    public void PlayWin()  { if (winSound)  src.PlayOneShot(winSound); }
+}
