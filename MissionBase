@@ -1,0 +1,29 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.UI;
+
+public abstract class MissionBase : MonoBehaviour
+{
+    public bool started = false;
+    public float messageUntil = 0f;
+
+    public abstract void StartMission();
+    public abstract void Collected();
+
+    Coroutine hideRoutine;
+
+    public void ShowMessage(Text t, string s, float seconds = 4f)
+    {
+        if (t == null) return;
+        t.text = s;
+        messageUntil = Time.time + seconds;
+        if (hideRoutine != null) StopCoroutine(hideRoutine);
+        hideRoutine = StartCoroutine(HideAfter(t, s, seconds));
+    }
+
+    IEnumerator HideAfter(Text t, string s, float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        if (t != null && t.text == s) t.text = "";
+    }
+}
