@@ -1,0 +1,26 @@
+using UnityEngine;
+
+public static class SaveSystem
+{
+    const string KEY = "UnlockedLevel";
+
+    public static int GetUnlocked()
+    {
+        return PlayerPrefs.GetInt(KEY, 1);
+    }
+
+    public static void UnlockLevel(int level)
+    {
+        if (level > GetUnlocked())
+        {
+            PlayerPrefs.SetInt(KEY, level);
+            PlayerPrefs.Save();
+        }
+    }
+
+    public static void ResetAll()
+    {
+        PlayerPrefs.DeleteKey(KEY);
+        PlayerPrefs.Save();
+    }
+}
