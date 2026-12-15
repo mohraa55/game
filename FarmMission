@@ -1,0 +1,137 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+
+public class FarmMission : MissionBase
+{
+    public string nextScene;          // فاضية في آخر ليفل
+    public float panelDelay = 10f;    // بعد كام ثانية تظهر البانل
+    public Text missionText;
+    public Text infoText;
+    public Text timerText;
+    public Text endText;
+
+    public int needed = 3;
+    public float timeLimit = 180f;
+    [TextArea(4, 10)] public string reward;
+    public int unlockLevel = 3;
+
+    int found = 0;
+    bool finished = false;
+    bool lost = false;
+    float timeLeft;
+
+    Color winGreen = new Color(0.3f, 1f, 0.4f, 1f);
+    Color loseRed = new Color(1f, 0.25f, 0.2f, 1f);
+
+    void Start()
+    {
+        timeLeft = timeLimit;
+        missionText.text = "Touch the crystal to begin";
+        timerText.text = "";
+        endText.text = "";
+    }
+
+    void Update()
+    {
+        if (finished)
+        {
+            if (lost && Input.GetKeyDown(KeyCode.R))
+                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            return;
+        }
+
+        if (!started) return;
+
+        timeLeft -= Time.deltaTime;
+        if (timeLeft <= 0f) { timeLeft = 0f; GameOver(); return; }
+
+        int m = (int)(timeLeft / 60f);
+        int s = (int)(timeLeft % 60f);
+        timerText.text = m.ToString("00") + ":" + s.ToString("00");
+        if (timeLeft <= 30f) timerText.color = Color.red;
+    }
+
+    public override void StartMission()
+    {
+        if (started) return;
+        started = true;
+        missionText.text = "Plow, sow, water and harvest all the fields (0/" + needed + ")";
+    }
+
+    public override void Collected()
+    {
+        if (!started || finished) return;
+        found++;
+        missionText.text = "Fields harvested: " + found + "/" + needed;
+
+        if (found >= needed) Win();
+        else if (GameSFX.Instance) GameSFX.Instance.PlayClue();
+    }
+
+    void ShowEnd(string content, Color c)
+    {
+        endText.resizeTextForBestFit = false;
+        endText.supportRichText = true;
+        endText.fontStyle = FontStyle.Bold;
+        endText.fontSize = 44;
+        endText.verticalOverflow = VerticalWrapMode.Overflow;
+        endText.alignment = TextAnchor.MiddleCenter;
+        endText.color = c;
+        endText.text = content;
+    }
+
+    void Win()
+    {
+        finished = true;
+        lost = false;
+        missionText.text = "";
+        infoText.text = "";
+        timerText.color = winGreen;
+
+        ShowEnd(
+            "<size=100>YOU WIN!</size>\n\n" +
+            "<size=40>All the fields are harvested, farmer!</size>\n\n" +
+            "<size=34>" + reward + "</size>",
+            winGreen);
+
+        SaveSystem.UnlockLevel(unlockLevel);
+        if (GameSFX.Instance) GameSFX.Instance.PlayWin();
+        Invoke(nameof(ShowPanel), panelDelay);   // البانل بعد 10 ثواني
+        FreezePlayer();
+    }
+
+    void ShowPanel()
+    {
+        EndPanel.Show(nextScene);
+    }
+
+    void GameOver()
+    {
+        finished = true;
+        lost = true;
+        missionText.text = "";
+        infoText.text = "";
+        timerText.color = loseRed;
+        ShowEnd(
+            "<size=120>GAME OVER</size>\n\n" +
+            "<size=44>Time is up. The harvest is lost...</size>\n\n" +
+            "<size=38>Press R to try again</size>",
+            loseRed);
+        FreezePlayer();
+    }
+
+    void FreezePlayer()
+    {
+        GameObject p = GameObject.FindWithTag("Player");
+        if (p != null)
+        {
+            PlayerMove mv = p.GetComponent<PlayerMove>();
+            PlayerLook lk = p.GetComponent<PlayerLook>();
+            if (mv != null) mv.enabled = false;
+            if (lk != null) lk.enabled = false;
+        }
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+}
