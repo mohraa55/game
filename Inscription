@@ -1,0 +1,56 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+public class Inscription : MonoBehaviour
+{
+    [TextArea(3, 8)] public string text;
+    public float readDistance = 3.5f;
+    public float messageTime = 4f;        // كام ثانية الرسالة تفضل
+    public bool hideAfterRead = false;    // لو متعلّم، الأوبجكت نفسه يختفي بعد ما يتاخد
+    public Text infoText;
+    public Text promptText;
+    public MissionBase mission;
+
+    Transform player;
+    bool read = false;
+    bool promptShown = false;
+    const string PROMPT = "Press E to read";
+
+    void Start()
+    {
+        player = GameObject.FindWithTag("Player").transform;
+    }
+
+    void Update()
+    {
+        if (read || player == null || mission == null) return;
+
+        // مفيش clues قبل ما يلمس الكريستالة
+        if (!mission.started) { HidePrompt(); return; }
+
+        bool near = Vector3.Distance(player.position, transform.position) < readDistance;
+
+        if (!near) { HidePrompt(); return; }
+
+        promptText.text = PROMPT;
+        promptShown = true;
+
+        if (Input.GetKeyDown(KeyCode.E))
+        {
+            read = true;
+            HidePrompt();
+            mission.ShowMessage(infoText, text, messageTime);
+            mission.Collected();
+            if (hideAfterRead) gameObject.SetActive(false);
+        }
+    }
+
+    void HidePrompt()
+    {
+        if (promptShown)
+        {
+            promptText.text = "";
+            promptShown = false;
+        }
+    }
+}
