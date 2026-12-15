@@ -1,0 +1,22 @@
+//بيراقب مكان اللاعب (أو أي أوبجكت حاطة عليه السكريبت) وبيبلّغك لو اتنقل فجأة لمكان بعيد.
+using UnityEngine;
+
+public class PositionSpy : MonoBehaviour
+{
+    Vector3 last;// آخر مكان اتسجل للأوبجكت 
+    void Start()//بتحفظ مكان الأوبجكت في الاول 
+    {
+        last = transform.position;
+        Debug.Log("START position: " + last);
+    }
+
+    void LateUpdate() //تسجل مكان الأوبجكت في آخر فريم، وتقارن مع آخر مكان اتسجل، لو المسافة أكبر من 2 متر، يبعت رسالة.
+    {
+        if (Vector3.Distance(transform.position, last) > 2f)
+        {
+            Debug.Log("JUMPED from " + last + " to " + transform.position
+                + " | frame " + Time.frameCount);
+        }
+        last = transform.position;
+    }
+}
