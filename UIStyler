@@ -1,0 +1,90 @@
+//بيظبّط شكل كل النصوص في الواجهة
+using UnityEngine;
+using UnityEngine.UI;
+using System.Collections.Generic;
+
+public class UIStyler : MonoBehaviour
+{
+    public Text missionText, infoText, timerText, endText, promptText;
+    public Font font;
+    public Color gold = new Color(0.95f, 0.78f, 0.35f);
+    public Color panelColor = new Color(0.08f, 0.05f, 0.03f, 0.82f);//لون الخلفية
+
+    class Pair { public Text t; public GameObject bg; }
+    List<Pair> pairs = new List<Pair>();
+
+    void Awake()
+    {
+        CanvasScaler cs = GetComponent<CanvasScaler>();
+        if (cs != null)
+        {
+            cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            cs.referenceResolution = new Vector2(1920, 1080);
+            cs.matchWidthOrHeight = 0.5f;
+        }
+
+        // Mission: فوق الشمال
+        Style(missionText, new Vector2(0, 1), new Vector2(340, -75), new Vector2(620, 90), 22, 30, TextAnchor.MiddleLeft, true);
+        // Timer: فوق اليمين
+        Style(timerText, new Vector2(1, 1), new Vector2(-130, -75), new Vector2(200, 90), 36, 48, TextAnchor.MiddleCenter, true);
+        // Press E: نص الشاشة تحت شوية
+        Style(promptText, new Vector2(0.5f, 0.5f), new Vector2(0, -140), new Vector2(420, 60), 22, 28, TextAnchor.MiddleCenter, true);
+        // Info: تحت في النص
+        Style(infoText, new Vector2(0.5f, 0), new Vector2(0, 160), new Vector2(1100, 260), 20, 30, TextAnchor.MiddleLeft, true);
+        // End: الشاشة كلها
+        Style(endText, new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(1300, 800), 26, 40, TextAnchor.MiddleCenter, true);
+    }
+
+    void Style(Text t, Vector2 anchor, Vector2 pos, Vector2 size, int minS, int maxS, TextAnchor align, bool withBg)
+    {
+        if (t == null) return;
+        float pad = 24f;
+
+        if (withBg)
+        {
+            GameObject bg = new GameObject("BG_" + t.name, typeof(RectTransform), typeof(Image), typeof(Outline));
+            bg.transform.SetParent(t.transform.parent, false);
+            RectTransform br = bg.GetComponent<RectTransform>();
+            br.anchorMin = br.anchorMax = anchor;
+            br.pivot = new Vector2(0.5f, 0.5f);
+            br.anchoredPosition = pos;
+            br.sizeDelta = size;
+            Image img = bg.GetComponent<Image>();
+            img.color = panelColor;
+            img.raycastTarget = false;
+            Outline ol = bg.GetComponent<Outline>();
+            ol.effectColor = gold;
+            ol.effectDistance = new Vector2(2, -2);
+            bg.transform.SetSiblingIndex(t.transform.GetSiblingIndex());
+            pairs.Add(new Pair { t = t, bg = bg });
+        }
+
+        RectTransform r = t.rectTransform;
+        r.anchorMin = r.anchorMax = anchor;
+        r.pivot = new Vector2(0.5f, 0.5f);
+        r.anchoredPosition = pos;
+        r.sizeDelta = size - new Vector2(pad * 2, pad);
+
+        if (font != null) t.font = font;
+        t.resizeTextForBestFit = true;
+        t.resizeTextMinSize = minS;
+        t.resizeTextMaxSize = maxS;
+        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        t.verticalOverflow = VerticalWrapMode.Truncate;
+        t.alignment = align;
+        t.color = gold;
+        t.raycastTarget = false;
+        if (t.GetComponent<Shadow>() == null)
+        {
+            Shadow s = t.gameObject.AddComponent<Shadow>();
+            s.effectColor = new Color(0, 0, 0, 0.8f);
+            s.effectDistance = new Vector2(2, -2);
+        }
+    }
+
+    void LateUpdate()//بتخلي خلفية النص تختفي علشان ميفضلش مربع فاضي
+    {
+        foreach (Pair p in pairs)
+            p.bg.SetActive(!string.IsNullOrEmpty(p.t.text));
+    }
+}
