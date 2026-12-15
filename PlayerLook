@@ -1,0 +1,26 @@
+//بيخلي اللاعب يبص حواليه بالماوس
+using UnityEngine;
+
+public class PlayerLook : MonoBehaviour
+{
+    public Transform cam;//بخلي الكاميرا جوه اللاعب
+    public float sensitivity = 2f;
+    float xRotation = 0f;//زاوية النظر لأعلى/لأسفل
+
+    void Start()//تخلي الماوس يختفي ويقفل في نص الشاشة
+    {
+        Cursor.lockState = CursorLockMode.Locked;
+    }
+
+    void Update()
+    {
+        float mouseX = Input.GetAxis("Mouse X") * sensitivity;// حركة الماوس يمين/شمال
+        float mouseY = Input.GetAxis("Mouse Y") * sensitivity;// حركة الماوس لأعلى/لأسفل
+
+        xRotation -= mouseY;
+        xRotation = Mathf.Clamp(xRotation, -80f, 80f);
+
+        cam.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
+        transform.Rotate(Vector3.up * mouseX);
+    }
+}
