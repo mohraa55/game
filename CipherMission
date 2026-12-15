@@ -1,0 +1,186 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+
+public class CipherMission : MissionBase
+{
+    public string nextScene;          // اسم ليفل 3
+    public float panelDelay = 10f;
+    public Text missionText;
+    public Text infoText;
+    public Text timerText;
+    public Text endText;
+
+    public int needed = 3;
+    public float timeLimit = 180f;
+    public string correctCode = "714";
+    public float penalty = 15f;
+    [TextArea(4, 10)] public string reward;
+
+    public int unlockLevel = 3;
+
+    int found = 0;
+    bool finished = false;
+    bool lost = false;
+    bool entering = false;
+    float timeLeft;
+    string typed = "";
+    string msg = "";
+    float msgUntil = 0f;
+
+    Color winGreen = new Color(0.3f, 1f, 0.4f, 1f);
+    Color loseRed = new Color(1f, 0.25f, 0.2f, 1f);
+
+    void Start()
+    {
+        timeLeft = timeLimit;
+        missionText.text = "Touch the crystal to begin";
+        timerText.text = "";
+        endText.text = "";
+    }
+
+    void Update()
+    {
+        if (finished)
+        {
+            if (lost && Input.GetKeyDown(KeyCode.R))
+                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            return;
+        }
+
+        if (!started) return;
+
+        timeLeft -= Time.deltaTime;
+        if (timeLeft <= 0f) { timeLeft = 0f; GameOver(); return; }
+
+        int m = (int)(timeLeft / 60f);
+        int s = (int)(timeLeft % 60f);
+        timerText.text = m.ToString("00") + ":" + s.ToString("00");
+        if (timeLeft <= 30f) timerText.color = Color.red;
+
+        if (entering) HandleTyping();
+    }
+
+    public override void StartMission()
+    {
+        if (started) return;
+        started = true;
+        missionText.text = "Find the 3 clues: library, feather, book (0/" + needed + ")";
+    }
+
+    public override void Collected()
+    {
+        if (!started || finished) return;
+        found++;
+
+        if (GameSFX.Instance) GameSFX.Instance.PlayClue();
+
+        if (found < needed)
+        {
+            missionText.text = "Clues found: " + found + "/" + needed;
+        }
+        else
+        {
+            entering = true;
+            missionText.text = "Type the " + correctCode.Length + "-digit code: LIBRARY - FEATHER - BOOK";
+        }
+    }
+
+    void HandleTyping()
+    {
+        foreach (char c in Input.inputString)
+        {
+            if (c >= '0' && c <= '9' && typed.Length < correctCode.Length)
+                typed += c;
+            else if (c == '\b' && typed.Length > 0)
+                typed = typed.Substring(0, typed.Length - 1);
+        }
+
+        if (typed.Length == correctCode.Length)
+        {
+            if (typed == correctCode) { Win(); return; }
+
+            typed = "";
+            timeLeft -= penalty;
+            msg = "WRONG CODE!  -" + (int)penalty + " seconds";
+            msgUntil = Time.time + 2f;
+        }
+
+        string shown = "";
+        for (int i = 0; i < correctCode.Length; i++)
+            shown += (i < typed.Length ? typed[i].ToString() : "_") + "  ";
+
+        if (Time.time < messageUntil) return;
+
+        string header = Time.time < msgUntil ? msg : "ENTER THE CODE";
+        infoText.text = header + "\n\n" + shown;
+    }
+
+    void ShowEnd(string content, Color c)
+    {
+        endText.resizeTextForBestFit = false;
+        endText.supportRichText = true;
+        endText.fontStyle = FontStyle.Bold;
+        endText.fontSize = 44;
+        endText.verticalOverflow = VerticalWrapMode.Overflow;
+        endText.alignment = TextAnchor.MiddleCenter;
+        endText.color = c;
+        endText.text = content;
+    }
+
+    void Win()
+    {
+        finished = true;
+        lost = false;
+        entering = false;
+        missionText.text = "";
+        infoText.text = "";
+        timerText.color = winGreen;
+
+        ShowEnd(
+            "<size=100>YOU WIN!</size>\n\n" +
+            "<size=40>The secret door opens, explorer!</size>\n\n" +
+            "<size=34>" + reward + "</size>",
+            winGreen);
+
+        SaveSystem.UnlockLevel(unlockLevel);
+        if (GameSFX.Instance) GameSFX.Instance.PlayWin();
+        Invoke(nameof(ShowPanel), panelDelay);
+        FreezePlayer();
+    }
+
+    void ShowPanel()
+    {
+        EndPanel.Show(nextScene);
+    }
+
+    void GameOver()
+    {
+        finished = true;
+        lost = true;
+        entering = false;
+        missionText.text = "";
+        infoText.text = "";
+        timerText.color = loseRed;
+        ShowEnd(
+            "<size=120>GAME OVER</size>\n\n" +
+            "<size=44>Time is up. The code stays locked...</size>\n\n" +
+            "<size=38>Press R to try again</size>",
+            loseRed);
+        FreezePlayer();
+    }
+
+    void FreezePlayer()
+    {
+        GameObject p = GameObject.FindWithTag("Player");
+        if (p != null)
+        {
+            PlayerMove mv = p.GetComponent<PlayerMove>();
+            PlayerLook lk = p.GetComponent<PlayerLook>();
+            if (mv != null) mv.enabled = false;
+            if (lk != null) lk.enabled = false;
+        }
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+}
