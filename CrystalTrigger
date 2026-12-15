@@ -1,0 +1,51 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+public class CrystalTrigger : MonoBehaviour
+{
+    public MissionBase mission;
+    public Text infoText;
+    public Text promptText;
+    [TextArea(3, 8)] public string introText;
+    public float introTime = 7f;
+    public float distance = 3.5f;
+
+    Transform player;
+    const string PROMPT = "Press E to touch the crystal";
+    bool logged = false;
+
+    void Start()
+    {
+        GameObject p = GameObject.FindWithTag("Player");
+        if (p == null) { Debug.LogError("CRYSTAL: no object with Player tag!"); enabled = false; return; }
+        player = p.transform;
+
+        if (mission == null)    Debug.LogError("CRYSTAL: Mission field is EMPTY");
+        if (promptText == null) Debug.LogError("CRYSTAL: Prompt Text field is EMPTY");
+        if (infoText == null)   Debug.LogError("CRYSTAL: Info Text field is EMPTY");
+    }
+
+    void Update()
+    {
+        if (mission == null || promptText == null || infoText == null) return;
+
+        if (mission.started)
+        {
+            if (!logged) { Debug.Log("CRYSTAL: mission already started, so no prompt"); logged = true; }
+            if (promptText.text == PROMPT) promptText.text = "";
+            return;
+        }
+
+        bool near = Vector3.Distance(player.position, transform.position) < distance;
+        if (Input.GetKeyDown(KeyCode.E)) Debug.Log("E pressed. near = " + near + " | distance = " + Vector3.Distance(player.position, transform.position));
+        if (near) promptText.text = PROMPT;
+        else if (promptText.text == PROMPT) promptText.text = "";
+
+        if (near && Input.GetKeyDown(KeyCode.E))
+        {
+            promptText.text = "";
+            mission.ShowMessage(infoText, introText, introTime);
+            mission.StartMission();
+        }
+    }
+}
